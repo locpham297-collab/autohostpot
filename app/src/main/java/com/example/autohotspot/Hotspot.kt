@@ -32,9 +32,16 @@ object Hotspot {
                 .getDeclaredMethod("startTethering", Int::class.javaPrimitiveType,
                     Boolean::class.javaPrimitiveType, type, Handler::class.java)
                 .invoke(cm, 0 /* Wi-Fi */, false, callback, Handler(Looper.getMainLooper()))
-            if (!done.await(8, TimeUnit.SECONDS)) false to "Hệ thống không phản hồi"
-            else ok to if (ok) "Đã bật điểm phát Wi-Fi" else "Hệ thống từ chối bật"
-        } catch (e: Exception) {
+                       if (!done.await(8, TimeUnit.SECONDS)) false to "Hệ thống không phản hồi"
+            else if (!ok) false to "Hệ thống từ chối bật"
+            else {
+                val p = ProcessBuilder("su", "-c", "ip addr add 192.168.43.1/32 dev lo")
+                    .redirectErrorStream(true).start()
+                val out = p.inputStream.bufferedReader().readText()
+                val fixed = p.waitFor() == 0 || "File exists" in out
+                true to if (fixed) "Đã bật Wi-Fi, IP 192.168.43.1" else "Đã bật Wi-Fi, chưa đặt được IP: $out"
+            }       
+                            } catch (e: Exception) {
             false to "Lỗi: ${e.cause ?: e}"
         }
     }
